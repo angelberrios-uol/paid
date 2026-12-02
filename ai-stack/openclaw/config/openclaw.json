@@ -1,0 +1,16 @@
+{
+  "models": {
+    "providers": {
+      "llama-cpp": {
+        "baseUrl": "http://llama-server:8080/v1",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "local-llm",
+            "name": "Local Intel Arc LLM"
+          }
+        ]
+      }
+    }
+  }
+}

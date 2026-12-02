@@ -1,0 +1,139 @@
+name: ai-mini-pc
+
+services:
+  # 1. Motor de Inferencia Local (Intel Arc Vulkan)
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    container_name: llama-server
+    restart: unless-stopped
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-992}"
+    volumes:
+      - ./models:/models:ro
+    ports:
+      - "8080:8080"
+    command:
+      - "-m"
+      - "/models/${LLM_MODEL}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--alias"
+      - "local-llm"
+      - "-ngl"
+      - "99"
+      - "-c"
+      - "${LLM_CTX:-8192}"
+      - "-t"
+      - "6"
+      - "-b"
+      - "512"
+      - "-ub"
+      - "512"
+      - "-fa"
+      - "on"
+      - "-ctk"
+      - "q8_0"
+      - "-ctv"
+      - "q8_0"
+      - "--jinja"
+      - "--metrics"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ai_net
+
+  # 2. Servidor MCP (FastMCP sobre HTTP/SSE)
+  mcp-server:
+    build: ./mcp-server
+    container_name: mcp-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./workspace:/workspace
+    environment:
+      - WORKSPACE_DIR=/workspace
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - ai_net
+
+  # 3. OpenClaw Gateway (Agente autónomo conectado a llama-server y MCP)
+  openclaw:
+    image: ghcr.io/openclaw/openclaw:latest
+    container_name: openclaw
+    restart: unless-stopped
+    depends_on:
+      - llama-server
+      - mcp-server
+    ports:
+      - "18789:18789"
+    environment:
+      - OPENCLAW_GATEWAY_PORT=18789
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
+      - TZ=America/Costa_Rica
+    volumes:
+      - ./openclaw/config:/home/node/.openclaw
+      - ./workspace:/workspace
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    networks:
+      - ai_net
+
+  # 4. Nginx Proxy Manager (Administración de acceso, dominios y SSL)
+  npm:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: npm
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "81:81"
+    volumes:
+      - ./npm/data:/data
+      - ./npm/letsencrypt:/etc/letsencrypt
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - ai_net
+
+  # 5. Dashboard Sencillo de Administración de Infraestructura
+  admin-dashboard:
+    build: ./dashboard
+    container_name: admin-dashboard
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./models:/models:ro
+    environment:
+      - LLAMA_URL=http://llama-server:8080
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    networks:
+      - ai_net
+
+networks:
+  ai_net:
+    driver: bridge
