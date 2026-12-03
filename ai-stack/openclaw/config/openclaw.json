@@ -1,9 +1,13 @@
 {
+  "gateway": {
+    "mode": "local"
+  },
   "models": {
     "providers": {
       "llama-cpp": {
         "baseUrl": "http://llama-server:8080/v1",
         "api": "openai-completions",
+        "apiKey": "EMPTY",
         "models": [
           {
             "id": "local-llm",
@@ -12,5 +16,8 @@
         ]
       }
     }
+  },
+  "telemetry": {
+    "enabled": false
   }
 }
