@@ -3,68 +3,77 @@ name: ai-mini-pc
 services:
   # 1. Motor de Inferencia Local (Intel Arc Vulkan)
   llama-server:
-    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
-    container_name: llama-server
-    restart: unless-stopped
-    devices:
-      - /dev/dri:/dev/dri
-    group_add:
-      - "${VIDEO_GID:-44}"
-      - "${RENDER_GID:-992}"
-    shm_size: "2gb" # Memoria compartida para buffers Vulkan/iGPU
-    environment:
-      - GGML_VK_VISIBLE_DEVICES=0
-      - OMP_NUM_THREADS=6 # 6 P-Cores físicos del Ultra 9 185H
-    deploy:
-      resources:
-        limits:
-          memory: 18G # Techo duro: garantiza ~6GB libres para Ubuntu + OpenClaw + NPM
-        reservations:
-          memory: 4G
-    volumes:
-      - ./models:/models:ro
-    ports:
-      - "8080:8080"
-    command:
-      - "-m"
-      - "/models/${LLM_MODEL}"
-      - "-mm"
-      - "/models/${LLM_MMODE}"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "--alias"
-      - "local-llm"
-      - "-ngl"
-      - "99"
-      - "-c"
-      - "${LLM_CTX:-8192}"
-      - "-t"
-      - "6"
-      - "-b"
-      - "512"
-      - "-ub"
-      - "512"
-      - "-fa"
-      - "on"
-      - "-ctk"
-      - "q8_0"
-      - "-ctv"
-      - "q8_0"
-      - "--jinja"
-      - "--metrics"
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-    networks:
-      - ai_net
+      image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+      container_name: llama-server
+      restart: unless-stopped
+      devices:
+        - /dev/dri:/dev/dri
+      group_add:
+        - "${VIDEO_GID:-44}"
+        - "${RENDER_GID:-992}"
+      shm_size: "2gb"
+      environment:
+        - GGML_VK_VISIBLE_DEVICES=0
+        - GGML_VK_SERIALIZE_SUBMISSIONS=1
+        - OMP_NUM_THREADS=6
+      deploy:
+        resources:
+          limits:
+            memory: 18G
+          reservations:
+            memory: 4G
+      volumes:
+        - ./models:/models:ro
+      ports:
+        - "8080:8080"
+      command:
+        - "-m"
+        - "/models/${LLM_MODEL}"
+        - "-mm"
+        - "/models/${LLM_MMODE}"
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "8080"
+        - "--image-min-tokens"
+        - "256"
+        - "--image-max-tokens"
+        - "1024"
+        - "--alias"
+        - "local-llm"
+        - "-ngl"
+        - "99"
+        - "-c"
+        - "${LLM_CTX:-16384}"
+        - "-t"
+        - "6"
+        - "-b"
+        - "512"
+        - "-ub"
+        - "512"
+        - "-fa"
+        - "on"
+        - "-ctk"
+        - "q8_0"
+        - "-ctv"
+        - "q8_0"
+        - "--jinja"
+        - "--reasoning-budget"
+        - "1024"
+        - "--reasoning-budget-message"
+        - "\n\nOK, tengo suficiente información para responder ahora.\n"
+        - "--metrics"
+      ulimits:
+        memlock:
+          soft: -1
+          hard: -1
+      healthcheck:
+        test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+        interval: 30s
+        timeout: 5s
+        retries: 5
+      networks:
+        - ai_net
 
   # 2. Servidor MCP (FastMCP sobre HTTP/SSE)
   mcp-server:
@@ -128,7 +137,8 @@ services:
         limits:
           memory: 512M
     networks:
-      - ai_net
+      ai_net:
+        ipv4_address: 172.18.0.6
 
   # 5. Dashboard Sencillo de Administración de Infraestructura
   admin-dashboard:
@@ -152,3 +162,7 @@ services:
 networks:
   ai_net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.18.0.0/24
+

@@ -1,6 +1,9 @@
 {
   "gateway": {
-    "mode": "local"
+    "mode": "local",
+    "trustedProxies": [
+      "172.18.0.6"
+    ]
   },
   "models": {
     "providers": {
@@ -19,5 +22,28 @@
   },
   "telemetry": {
     "enabled": false
+  },
+  "plugins": {
+    "entries": {
+      "duckduckgo": {
+        "enabled": true
+      }
+    }
+  },
+  "meta": {
+    "migrations": {
+      "modelPolicyAllowlist": true,
+      "utilityModelSeparation": true,
+      "skillWorkshopPlugin": true,
+      "skillLibraryToolSplit": true
+    },
+    "lastTouchedVersion": "2026.12.1"
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "llama-cpp/local-llm"
+      }
+    }
   }
 }
