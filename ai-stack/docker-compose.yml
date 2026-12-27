@@ -19,7 +19,7 @@ services:
       deploy:
         resources:
           limits:
-            memory: 18G
+            memory: 17G
           reservations:
             memory: 4G
       volumes:
@@ -29,40 +29,30 @@ services:
       command:
         - "-m"
         - "/models/${LLM_MODEL}"
-        - "-mm"
-        - "/models/${LLM_MMODE}"
+        - "--spec-type"
+        - "draft-dspark"
+        - "--spec-draft-n-min"
+        - "4"
+        - "--spec-draft-n-max"
+        - "16"
+        - "--alias"
+        - "local-llm"
+        - "-ngl"
+        - "30"
+        - "-c"
+        - "${LLM_CTX:-8192}"
+        - "-t"
+        - "6"
+        - "-fa"
+        - "on"
+        - "--fit"
+        - "off"
+        - "--jinja"
+        - "--metrics"
         - "--host"
         - "0.0.0.0"
         - "--port"
         - "8080"
-        - "--image-min-tokens"
-        - "256"
-        - "--image-max-tokens"
-        - "1024"
-        - "--alias"
-        - "local-llm"
-        - "-ngl"
-        - "99"
-        - "-c"
-        - "${LLM_CTX:-16384}"
-        - "-t"
-        - "6"
-        - "-b"
-        - "512"
-        - "-ub"
-        - "512"
-        - "-fa"
-        - "on"
-        - "-ctk"
-        - "q8_0"
-        - "-ctv"
-        - "q8_0"
-        - "--jinja"
-        - "--reasoning-budget"
-        - "1024"
-        - "--reasoning-budget-message"
-        - "\n\nOK, tengo suficiente información para responder ahora.\n"
-        - "--metrics"
       ulimits:
         memlock:
           soft: -1
@@ -114,7 +104,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 3G
     networks:
       - ai_net
 
@@ -156,6 +146,27 @@ services:
       resources:
         limits:
           memory: 256M
+    networks:
+      - ai_net
+
+# 6. MCP Financial Server (NEW)
+  mcp-finance:
+    build: ./mcp-finance
+    container_name: mcp-finance
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./workspace:/workspace
+    environment:
+      - FINNHUB_API_KEY=${FINNHUB_API_KEY}
+      - ALPHAVANTAGE_API_KEY=${ALPHAVANTAGE_API_KEY}
+      - POLYGON_API_KEY=${POLYGON_API_KEY}
+      - WORKSPACE_DIR=/workspace
+    deploy:
+      resources:
+        limits:
+          memory: 1G
     networks:
       - ai_net
 

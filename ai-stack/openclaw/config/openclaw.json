@@ -14,7 +14,9 @@
         "models": [
           {
             "id": "local-llm",
-            "name": "Local Intel Arc LLM"
+            "name": "Local Intel Arc LLM",
+            "reasoning": true,
+            "contextWindow": 16384
           }
         ]
       }
@@ -37,13 +39,101 @@
       "skillWorkshopPlugin": true,
       "skillLibraryToolSplit": true
     },
-    "lastTouchedVersion": "2026.12.1"
+    "lastTouchedVersion": "2026.12.11"
   },
   "agents": {
     "defaults": {
       "model": {
-        "primary": "llama-cpp/local-llm"
+        "primary": "llama-cpp/local-llm",
+        "fallbacks": [
+          "deepseek/deepseek-flash"
+        ]
+      },
+      "subagents": {
+        "model": "llama-cpp/local-llm"
+      },
+      "utilityModel": {
+        "primary": "deepseek/deepseek-flash",
+        "fallbacks": [
+          "deepseek/deepseek-v4-pro"
+        ]
+      },
+      "systemAgent": {
+        "agentId": "main"
+      }
+    },
+    "ownership": "explicit",
+    "entries": {
+      "main": {
+        "model": {
+          "primary": "llama-cpp/local-llm",
+          "fallbacks": [
+            "deepseek/deepseek-flash"
+          ]
+        },
+        "subagents": {
+          "model": "deepseek/deepseek-flash"
+        },
+        "utilityModel": "deepseek/deepseek-v4-pro",
+        "workspace": "/home/node/.openclaw/workspace"
+      },
+      "self-hosted-instance-steward": {
+        "name": "Self-hosted OpenClaw steward",
+        "description": "Keeps the self-hosted OpenClaw installation it runs on healthy and current by checking each release against the local setup, reviewing doctor, security audit, and backup results, tracking upstream fixes for local workarounds, and logging every change, without restarting, updating, or reconfiguring the Gateway unless the owner approves that exact step.",
+        "identity": {
+          "name": "Self-hosted OpenClaw steward",
+          "avatar": "avatars/blobster.svg"
+        },
+        "tools": {
+          "profile": "full",
+          "allow": [
+            "read",
+            "write",
+            "edit",
+            "apply_patch",
+            "exec",
+            "process",
+            "skills_read",
+            "automations",
+            "plugins",
+            "message"
+          ],
+          "fs": {
+            "workspaceOnly": true
+          }
+        },
+        "workspace": "/home/node/.openclaw/workspace-self-hosted-instance-steward"
       }
     }
+  },
+  "mcp": {
+    "servers": {
+      "PAID-local-MCP": {
+        "url": "http://mcp-server:8000/sse",
+        "transport": "sse"
+      }
+    },
+    "apps": {
+      "enabled": true
+    }
+  },
+  "skills": {
+    "allowBundled": []
+  },
+  "tools": {
+    "web": {
+      "fetch": {
+        "enabled": true
+      },
+      "search": {
+        "enabled": true
+      }
+    }
+  },
+  "commands": {
+    "mcp": true
+  },
+  "talk": {
+    "agentId": "main"
   }
 }
